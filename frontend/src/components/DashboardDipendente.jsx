@@ -12,6 +12,17 @@ import { Button } from "@/components/ui/button";
 import { useNavigate } from "react-router";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
 
 const coloriStato = {
   "In attesa": "bg-amber-100 text-amber-800",
@@ -45,6 +56,24 @@ function DashboardDipendente() {
 
   if (errore) {
     return <p className="text-sm text-destructive">{errore}</p>;
+  }
+
+  async function eliminaRichiesta(id) {
+    try {
+      const response = await fetchConToken(`/api/richieste/${id}`, {
+        method: "DELETE",
+      });
+
+      const dati = await response.json();
+
+      if (response.ok) {
+        setRichieste(richieste.filter((r) => r.richiesta_id !== id));
+      } else {
+        setErrore(dati.errore);
+      }
+    } catch {
+      setErrore("Server non raggiungibile");
+    }
   }
 
   return (
@@ -84,7 +113,45 @@ function DashboardDipendente() {
                     <TableCell>{r.categoria}</TableCell>
                     <TableCell>{r.motivazione}</TableCell>
                     <TableCell>
-                      <Badge className={coloriStato[r.stato]}>{r.stato}</Badge>
+                      <div className="flex items-center justify-between">
+                        <Badge className={coloriStato[r.stato]}>
+                          {r.stato}
+                        </Badge>
+                        {r.stato === "In attesa" && (
+                          <AlertDialog>
+                            <AlertDialogTrigger
+                              render={
+                                <Button variant="destructive" size="xs" />
+                              }
+                            >
+                              Elimina
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                  Sei sicuro di voler eliminare questa
+                                  richiesta?
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Questa azione eliminerà permanentemente la
+                                  richiesta dal server.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Annulla</AlertDialogCancel>
+                                <AlertDialogAction
+                                  variant="destructive"
+                                  onClick={() =>
+                                    eliminaRichiesta(r.richiesta_id)
+                                  }
+                                >
+                                  Conferma
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}
