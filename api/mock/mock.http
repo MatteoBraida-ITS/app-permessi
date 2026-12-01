@@ -48,46 +48,6 @@ Accept: application/json
   "password": "Password123!"
 }
 
-### Esempio hash: MD5, SHA-256 e bcrypt dello stesso testo
-# Il testo va nel parametro "testo" della query string.
-# Invia la richiesta due volte e confronta le risposte:
-# - md5 e sha256 sono sempre identici, perché non usano un salt: per questo
-#   non vanno usati per le password;
-# - bcrypt cambia a ogni invio, perché genera un salt casuale. Il formato è
-#   $2a$12$<salt di 22 caratteri><hash di 31 caratteri>: 2a è la versione
-#   dell'algoritmo, 12 il fattore di costo (2^12 iterazioni).
-# bcrypt è lento di proposito (circa 0,25 s): rende costosi gli attacchi a forza bruta.
-# Risposta attesa: 200 { testo, md5, sha256, bcrypt }
-# @name hashEsempio
-GET {{baseUrl}}/esempi/hash?testo={{password}}
-Accept: application/json
-
-### Verifica bcrypt: testo corretto
-# Usa l'hash bcrypt restituito dalla richiesta precedente: eseguila prima.
-# Rigenera l'hash più volte e riesegui questa verifica: l'hash cambia ogni volta,
-# ma il risultato resta valido, perché il salt è scritto dentro l'hash.
-# Risposta attesa: 200 { "valido": true }
-POST {{baseUrl}}/esempi/hash/verifica
-Content-Type: application/json
-Accept: application/json
-
-{
-  "testo": "{{password}}",
-  "hash": "{{hashEsempio.response.body.bcrypt}}"
-}
-
-### Verifica bcrypt: testo sbagliato
-# Stesso hash, testo diverso.
-# Risposta attesa: 200 { "valido": false }
-POST {{baseUrl}}/esempi/hash/verifica
-Content-Type: application/json
-Accept: application/json
-
-{
-  "testo": "password123!",
-  "hash": "{{hashEsempio.response.body.bcrypt}}"
-}
-
 ### Utente collegato: richiesta autenticata con il token JWT
 # Esegui prima la richiesta di login, che valorizza {{token}}.
 # Risposta attesa: 200 { id, nome, cognome, email, ruolo }

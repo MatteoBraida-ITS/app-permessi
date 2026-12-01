@@ -1,36 +1,15 @@
-/*
- * Playground API: esercizi con le query e il driver pg.
- *
- * Tabella necessaria (eseguila nel database permessi):
- *
- *   CREATE TABLE utenti (
- *       id             INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
- *       email          VARCHAR(100) NOT NULL UNIQUE,
- *       password_hash  VARCHAR(255) NOT NULL,
- *       attivo         BOOLEAN      NOT NULL DEFAULT TRUE
- *   );
- */
-
 import express from "express";
-import crypto from "node:crypto";
-import bcrypt from "bcryptjs"; // stessa API di 'bcrypt', ma in puro JavaScript: non richiede compilazione
+import bcrypt from "bcryptjs";
 import pg from "pg";
 import jwt from "jsonwebtoken";
-import { error } from "node:console";
-import { type } from "node:os";
 
 const { Pool } = pg;
 
-// Le colonne DATE (data_inizio, data_fine, data_richiesta, data_valutazione)
-// vengono restituite come stringhe "AAAA-MM-GG", così come sono nel database.
-// Senza questa riga pg le converte in oggetti Date alla mezzanotte locale,
-// e res.json() le scrive in UTC: 2026-12-23 diventerebbe
-// "2026-12-22T23:00:00.000Z", cioè il giorno prima.
-// Vale solo per DATE: TIMESTAMPTZ (data_creazione) resta un Date.
+// Le colonne DATE arrivano come stringhe "AAAA-MM-GG": senza questa riga pg le
+// converte in Date a mezzanotte locale e in JSON (UTC) diventerebbero il giorno prima.
 pg.types.setTypeParser(pg.types.builtins.DATE, (valore) => valore);
 
 const PORT = process.env.PORT ?? 3000;
-const ESEMPI_VULNERABILI = process.env.ESEMPI_VULNERABILI === "true";
 
 if (!process.env.DATABASE_URL) {
   console.error(
@@ -87,19 +66,6 @@ function logChiamate(req, res, next) {
 
 app.use(logChiamate);
 app.use(express.json());
-
-// ---------------------------------------------------------------
-// Funzioni di hashing
-// ---------------------------------------------------------------
-
-// Solo per dimostrare come lavorano i digest. Non usarle per le password.
-function hashSha256(testo) {
-  return crypto.createHash("sha256").update(testo).digest("hex");
-}
-
-function hashMd5(testo) {
-  return crypto.createHash("md5").update(testo).digest("hex");
-}
 
 // Il metodo corretto per le password: bcrypt con fattore di costo 12.
 async function hashPassword(password) {
@@ -170,70 +136,12 @@ function richiediRuolo(...ruoliAmmessi) {
 const soloResponsabili = richiediRuolo("Responsabile");
 
 // ---------------------------------------------------------------
-// Rotte di esempio, già pronte
+// Stato del servizio
 // ---------------------------------------------------------------
 
 app.get("/api/salute", async (req, res) => {
   const { rows } = await pool.query("SELECT 1 AS ok");
   res.json({ database: rows[0].ok === 1 ? "raggiungibileee" : "anomalo" });
-});
-
-// Confronto tra digest (MD5, SHA-256) e bcrypt sullo stesso testo.
-// MD5 e SHA-256 danno sempre lo stesso risultato; bcrypt genera un salt casuale
-// a ogni chiamata, quindi l'hash cambia ogni volta pur verificando lo stesso testo.
-app.get("/api/esempi/hash", async (req, res) => {
-  const testo = req.query.testo ?? "";
-  res.json({
-    testo,
-    md5: hashMd5(testo),
-    sha256: hashSha256(testo),
-    bcrypt: await hashPassword(testo),
-  });
-});
-
-// Verifica di un hash bcrypt: { testo, hash } -> { valido }.
-// Il salt e il fattore di costo sono scritti dentro l'hash ($2a$12$<salt><hash>),
-// quindi bcrypt li rilegge, ricalcola l'hash del testo e confronta i risultati.
-// Per questo due hash diversi della stessa password risultano entrambi validi.
-// È una POST perché testo e hash non devono finire nell'URL (e quindi nei log del server).
-const FORMATO_BCRYPT = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
-
-app.post("/api/esempi/hash/verifica", async (req, res) => {
-  const { testo, hash } = req.body ?? {};
-
-  if (typeof testo !== "string" || typeof hash !== "string") {
-    return res.status(400).json({ errore: "testo e hash sono obbligatori" });
-  }
-  if (!FORMATO_BCRYPT.test(hash)) {
-    return res
-      .status(400)
-      .json({ errore: "hash non è nel formato bcrypt ($2a$12$...)" });
-  }
-
-  res.json({ valido: await verificaPassword(testo, hash) });
-});
-
-// Query parametrizzata: il valore viaggia separato dal testo SQL.
-app.get("/api/esempi/ricerca-sicura", async (req, res) => {
-  const email = req.query.email ?? "";
-  const { rows } = await pool.query(
-    "SELECT id, email, attivo FROM utenti WHERE email = $1",
-    [email],
-  );
-  res.json(rows);
-});
-
-// Query concatenata: vulnerabile a SQL injection.
-// Attiva solo se ESEMPI_VULNERABILI=true nel file .env, e solo in locale.
-app.get("/api/esempi/ricerca-vulnerabile", async (req, res) => {
-  if (!ESEMPI_VULNERABILI) {
-    return res.status(404).json({ errore: "Rotta non attiva" });
-  }
-  const email = req.query.email ?? "";
-  const { rows } = await pool.query(
-    `SELECT id, email, attivo FROM utenti WHERE email = '${email}'`,
-  );
-  res.json(rows);
 });
 
 // ---------------------------------------------------------------
@@ -243,7 +151,6 @@ app.get("/api/esempi/ricerca-vulnerabile", async (req, res) => {
 // GET /api/utenti/me: dati dell'utente a cui appartiene il token.
 // Serve al frontend per sapere chi è collegato (ad esempio dopo un ricaricamento
 // della pagina) e per verificare che il token sia ancora valido.
-// Va dichiarata prima di /api/utenti/:id, altrimenti Express tratta "me" come un id.
 app.get("/api/utenti/me", autentica, async (req, res) => {
   const { rows } = await pool.query(
     "SELECT utente_id, nome, cognome, email, ruolo FROM utenti WHERE utente_id = $1",
@@ -263,23 +170,6 @@ app.get("/api/utenti/me", autentica, async (req, res) => {
     email: utente.email,
     ruolo: utente.ruolo,
   });
-});
-
-// ---------------------------------------------------------------
-// Esercizi: da completare
-// ---------------------------------------------------------------
-
-// ESERCIZIO 1: GET /api/utenti
-// Restituisci tutti gli utenti con id, email e attivo.
-// Non restituire mai password_hash.
-app.get("/api/utenti", (req, res) => {
-  res.status(501).json({ errore: "Da implementare" });
-});
-
-// ESERCIZIO 2: GET /api/utenti/:id
-// Restituisci un utente. Se non esiste, rispondi 404.
-app.get("/api/utenti/:id", (req, res) => {
-  res.status(501).json({ errore: "Da implementare" });
 });
 
 // ESERCIZIO 3: POST /api/utenti/register
@@ -371,7 +261,6 @@ app.post("/api/utenti/login", async (req, res) => {
   }
 
   // lower() su entrambi i lati: l'email non distingue maiuscole e minuscole
-  // e la query sfrutta l'indice utenti_email_lower_uq.
   const { rows } = await pool.query(
     "SELECT utente_id, email, ruolo, password_hash FROM utenti WHERE lower(email) = lower($1)",
     [email],
@@ -403,14 +292,6 @@ app.post("/api/utenti/login", async (req, res) => {
     token,
     utente: { id: utente.utente_id, email: utente.email, ruolo: utente.ruolo },
   });
-});
-
-// ESERCIZIO 5 (bonus): GET /api/utenti/conteggio
-// Restituisci il numero di utenti con COUNT(*).
-// Dichiara questa rotta prima di /api/utenti/:id, altrimenti Express
-// tratta la parola "conteggio" come un id.
-app.get("/api/utenti/conteggio", (req, res) => {
-  res.status(501).json({ errore: "Da implementare" });
 });
 
 // ---------------------------------------------------------------
@@ -893,5 +774,5 @@ app.use((err, req, res, next) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`Playground API su http://localhost:${PORT}`);
+  console.log(`API dei permessi in ascolto sulla porta ${PORT}`);
 });
