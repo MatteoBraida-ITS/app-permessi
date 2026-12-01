@@ -2,6 +2,7 @@ import express from "express";
 import bcrypt from "bcryptjs";
 import pg from "pg";
 import jwt from "jsonwebtoken";
+import { rateLimit, ipKeyGenerator } from "express-rate-limit";
 
 const { Pool } = pg;
 
@@ -135,6 +136,27 @@ function richiediRuolo(...ruoliAmmessi) {
 // Scorciatoia per le rotte riservate ai responsabili.
 const soloResponsabili = richiediRuolo("Responsabile");
 
+const limiteLogin = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { errore: "Troppi tentativi di accesso, riprova più tardi" },
+  keyGenerator: (req) => ipKeyGenerator(req.get("CF-Connecting-IP") ?? req.ip),
+});
+
+const limiteRegistrazione = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    errore: "Troppe registrazioni da questo indirizzo, riprova più tardi",
+  },
+  keyGenerator: (req) => ipKeyGenerator(req.get("CF-Connecting-IP") ?? req.ip),
+});
+
 // ---------------------------------------------------------------
 // Stato del servizio
 // ---------------------------------------------------------------
@@ -178,7 +200,7 @@ app.get("/api/utenti/me", autentica, async (req, res) => {
 // Il ruolo non arriva dal client: ogni nuovo utente è "Dipendente" (default della tabella).
 // Se l'email esiste già (err.code === '23505'), rispondi 409.
 // In caso di successo rispondi 201 con i dati dell'utente, senza hash.
-app.post("/api/utenti/register", async (req, res) => {
+app.post("/api/utenti/register", limiteRegistrazione, async (req, res) => {
   const { nome, cognome, email, password } = req.body ?? {};
 
   if (
@@ -251,7 +273,7 @@ app.post("/api/utenti/register", async (req, res) => {
 // Cerca l'utente con una query parametrizzata.
 // Se l'email non esiste rispondi 401, altrimenti confronta con verificaPassword.
 // Rispondi 200 con il token JWT e i dati dell'utente, oppure 401 con un messaggio generico.
-app.post("/api/utenti/login", async (req, res) => {
+app.post("/api/utenti/login", limiteLogin, async (req, res) => {
   const { email, password } = req.body ?? {};
 
   if (typeof email !== "string" || typeof password !== "string") {
