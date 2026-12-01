@@ -11,11 +11,11 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
   - Database `permessi`, utente `utente_app`. I dati stanno nel volume Docker `pgdata`, non sul disco.
   - `db/schema.sql` (montato come `01_schema.sql`) e `db/seed.sql` (`02_seed.sql`) vengono eseguiti solo quando il volume è vuoto.
   - Per ripartire da zero: `docker compose down -v && docker compose up -d`.
-- `compose.prod.yaml` (root): produzione, già online. Servizi `db` (`postgres:17-alpine`, nessuna porta esposta, monta `schema.sql` e `seed.sql`), `api` (`api/Dockerfile`, `node:22-alpine`, `node server.js`, `env_file: ./api/.env`), `web` (`frontend/Dockerfile`: build con pnpm, poi `nginx:alpine` con `frontend/nginx.conf`, porta `8080:80`) e `cloudflared` (Cloudflare Tunnel con `TUNNEL_TOKEN`).
+- `compose.prod.yaml` (root): produzione, già online. Servizi `db` (`postgres:17-alpine`, nessuna porta esposta, monta `schema.sql` e `seed.sql`), `api` (`api/Dockerfile`, `node:22-alpine`, `node server.js`, `env_file: ./api/.env`), `web` (`frontend/Dockerfile`: build con pnpm, poi `nginx:alpine` con `frontend/nginx.conf`, porta `127.0.0.1:8080:80`, cioè raggiungibile solo dal server stesso) e `cloudflared` (Cloudflare Tunnel con `TUNNEL_TOKEN`).
   - `nginx.conf`: `location /api/` → `proxy_pass http://api:3000`; `location /` → `try_files $uri $uri/ /index.html` per le rotte di React Router.
   - Sul server ci sono due file non versionati: `.env` in root (`DB_USER`, `DB_PASSWORD`, `DB_NAME`, `TUNNEL_TOKEN`) e `api/.env` con `DATABASE_URL` verso l'host `db`. Il server non è accessibile da qui: i comandi li esegue l'utente.
   - Nel database di produzione le password di tutti gli utenti del seed (e di un utente di prova dell'utente) sono state cambiate il 2026-12-01 con `UPDATE` in psql: lì `Password123!` non vale più. Le password nuove non stanno nel repository. La procedura è nella sezione "Deploy in produzione" del `README.md`.
-- `api/`: backend Express 5 in ESM, Node 24, con `pg`, `bcryptjs` (costo 12) e `jsonwebtoken`. Si avvia con `cd api && npm run dev` (`node --watch --env-file=.env`), porta 3000.
+- `api/`: backend Express 5 in ESM, Node 24, con `pg`, `bcryptjs` (costo 12), `jsonwebtoken` ed `express-rate-limit` (8.x). Le dipendenze si installano con **pnpm** (`pnpm-lock.yaml`, il Dockerfile usa `--frozen-lockfile`). Si avvia con `cd api && npm run dev` (`node --watch --env-file=.env`), porta 3000.
   - In `api/.env` ci sono `DATABASE_URL` (…/permessi), `PORT`, `JWT_SECRET` (minimo 32 caratteri, altrimenti il server non parte) e `JWT_EXPIRES_IN=1h`. `api/.env.example` è allineato.
 - `api/mock/mock.http`: richieste per l'estensione REST Client di VS Code (`humao.rest-client`).
   - Variabili (`@baseUrl`, `@email`, `@password`, `@token`) tutte in testa: niente righe tra il corpo di una richiesta e il `###` successivo, perché REST Client le spedirebbe nel corpo. `@email` e `@password` al momento non sono usate da nessuna richiesta.
@@ -59,6 +59,7 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 - Middleware `logChiamate`, registrato prima di `express.json()`: una riga per chiamata con data, metodo, percorso, stato, durata e utente. Non registra mai query string, corpo o header.
 - Middleware `autentica`: legge `Authorization: Bearer`, verifica il token (solo HS256) e imposta `req.utente = { id, ruolo }`. Altrimenti 401 ("Token mancante" / "Token scaduto" / "Token non valido") con `WWW-Authenticate`.
 - `richiediRuolo(...ruoli)` e `soloResponsabili`: da usare dopo `autentica`; 403 se il ruolo non è ammesso, 401 se manca `req.utente`.
+- Limitatori `limiteLogin` e `limiteRegistrazione` (`rateLimit` di `express-rate-limit`), dichiarati dopo `soloResponsabili` e messi come middleware sulle due rotte. Entrambi 10 richieste ogni 15 minuti per IP; il login ha `skipSuccessfulRequests: true` (conta solo i falliti), la registrazione conta tutto. `keyGenerator: (req) => ipKeyGenerator(req.get("CF-Connecting-IP") ?? req.ip)`: in produzione l'IP vero arriva da Cloudflare, in locale si usa `req.ip`. Oltre il limite: 429 `{ errore }` e header `RateLimit`. Contatori in memoria. Provato il 2026-12-02: 5 login falliti → 401, il sesto → 429 (con limite 5).
 - `POST /api/utenti/register`: `{ nome, cognome, email, password }`, validati. Il ruolo non viene mai preso dal client. Risponde 201 `{ id, nome, cognome, email, ruolo }`, 409 se l'email esiste già.
 - `POST /api/utenti/login`: cerca con `lower(email) = lower($1)`. Risponde 200 `{ token, utente: { id, email, ruolo } }`, 401 "Credenziali non valide". Il payload JWT è `{ sub, ruolo }`.
 - `GET /api/utenti/me` (autenticata): `{ id, nome, cognome, email, ruolo }`.
@@ -102,8 +103,7 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 - `/api/salute` restituisce `"raggiungibileee"`: chiedi all'utente se è un refuso.
 - Il gestore degli errori fa `console.error(err)`: un errore di PostgreSQL può contenere l'email nel campo `detail`.
 - bcrypt usa solo i primi 72 byte della password e non c'è un limite massimo di lunghezza.
-- Login e registrazione non hanno un limite di tentativi: con l'app pubblica si possono provare password all'infinito.
-- `compose.prod.yaml` pubblica `web` sulla porta `8080:80` di tutte le interfacce: l'app è raggiungibile anche dalla rete locale senza passare dal tunnel. A `cloudflared` non serve, perché usa la rete di Docker.
+- I limitatori di tentativi non hanno commenti e ripetono due volte lo stesso `keyGenerator`.
 - Versioni di Node diverse: Node 24 in sviluppo, `node:22-alpine` nei Dockerfile, "Node 20 o superiore" nei requisiti del `README.md`.
 - Nel `README.md` l'albero di "Struttura del progetto" elenca in `pages/` solo `Login.jsx` e `Registrazione.jsx`.
 - Il commento di `logChiamate` cita ancora `?testo=...` come esempio, ma quella rotta non esiste più.

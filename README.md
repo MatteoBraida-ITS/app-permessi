@@ -195,12 +195,33 @@ Internet ──► Cloudflare ──► cloudflared ──► web (nginx :80) �
 | ------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `db`          | `postgres:17-alpine`                       | database; nessuna porta esposta, è raggiungibile solo dagli altri container                                                              |
 | `api`         | costruita da `api/Dockerfile`              | l'API, avviata con `node server.js`                                                                                                      |
-| `web`         | costruita da `frontend/Dockerfile`         | compila il frontend con `pnpm build` e lo serve con nginx; inoltra `/api/` al container `api` (vedi `frontend/nginx.conf`)               |
+| `web`         | costruita da `frontend/Dockerfile`         | compila il frontend con `pnpm build` e lo serve con nginx; inoltra `/api/` al container `api` (vedi `frontend/nginx.conf`); porta `8080` aperta solo sul server stesso (`127.0.0.1`) |
 | `cloudflared` | `cloudflare/cloudflared`                   | apre il tunnel verso Cloudflare usando `TUNNEL_TOKEN`                                                                                    |
 
 In `frontend/nginx.conf`, `try_files $uri $uri/ /index.html` fa rispondere `index.html` anche per percorsi
 come `/registrazione` o `/home`: senza, ricaricando la pagina si otterrebbe un 404, perché quei percorsi
 esistono solo in React Router e non come file sul server.
+
+### Limite di tentativi su login e registrazione
+
+L'app è pubblica, quindi `POST /api/utenti/login` e `POST /api/utenti/register` hanno un limite di richieste
+per indirizzo IP, realizzato con il pacchetto [`express-rate-limit`](https://www.npmjs.com/package/express-rate-limit):
+
+| Rotta                           | Limite                        | Cosa conta                                                    |
+| ------------------------------- | ----------------------------- | ------------------------------------------------------------- |
+| `POST /api/utenti/login`        | 10 richieste ogni 15 minuti   | solo i tentativi falliti (`skipSuccessfulRequests`)           |
+| `POST /api/utenti/register`     | 10 richieste ogni 15 minuti   | tutte le richieste, anche le registrazioni riuscite           |
+
+Superato il limite l'API risponde **429 Too Many Requests** con `{ errore: "..." }`. Ogni risposta ha l'header
+`RateLimit` con i tentativi rimasti (`r=`) e i secondi alla fine della finestra (`t=`).
+
+Per Express tutte le richieste arrivano dal container nginx, quindi l'IP del visitatore si legge dall'header
+`CF-Connecting-IP`, che aggiunge Cloudflare (in locale manca e si usa `req.ip`). Quell'header è affidabile solo
+se nessuno può raggiungere nginx senza passare dal tunnel: per questo in `compose.prod.yaml` la porta `8080`
+è legata a `127.0.0.1`.
+
+I contatori stanno in memoria: si azzerano a ogni riavvio dell'API. Va tenuto presente che in una rete
+scolastica o aziendale molte persone escono con lo stesso IP pubblico e condividono quindi lo stesso contatore.
 
 ### File da creare sul server
 
@@ -332,4 +353,5 @@ Ogni dipendente con richieste ne ha almeno una in attesa, quindi modificabile o 
 - [x] Frontend, responsabile: elenco delle richieste da approvare con approva e rifiuta (rifiuto con conferma)
 - [ ] Frontend, dipendente: modifica delle richieste in attesa
 - [ ] Pagina delle statistiche per i responsabili nel frontend (requisito avanzato)
+- [x] Limite di tentativi su login e registrazione con `express-rate-limit` (429 dopo 10 richieste in 15 minuti, per IP)
 - [x] Deployment: Docker Compose di produzione con nginx e Cloudflare Tunnel (vedi [Deploy in produzione](#deploy-in-produzione))
