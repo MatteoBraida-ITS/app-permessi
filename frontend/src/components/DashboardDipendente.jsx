@@ -20,9 +20,11 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
+  AlertDialogMedia,
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import { Trash2Icon } from "lucide-react";
 
 const coloriStato = {
   "In attesa": "bg-amber-100 text-amber-800",
@@ -128,6 +130,9 @@ function DashboardDipendente() {
                             </AlertDialogTrigger>
                             <AlertDialogContent>
                               <AlertDialogHeader>
+                                <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+                                  <Trash2Icon />
+                                </AlertDialogMedia>
                                 <AlertDialogTitle>
                                   Sei sicuro di voler eliminare questa
                                   richiesta?
