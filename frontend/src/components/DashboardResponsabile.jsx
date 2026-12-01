@@ -19,7 +19,6 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogMedia,
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
@@ -113,7 +112,7 @@ function DashboardResponsabile() {
                     <TableCell>{r.categoria}</TableCell>
                     <TableCell>{r.motivazione}</TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-4">
                         <Button
                           className="bg-green-600 text-white hover:bg-green-700"
                           size="xs"
@@ -123,42 +122,39 @@ function DashboardResponsabile() {
                         >
                           Approva
                         </Button>
-                        {r.stato === "In attesa" && (
-                          <AlertDialog>
-                            <AlertDialogTrigger
-                              render={
-                                <Button variant="destructive" size="xs" />
-                              }
-                            >
-                              Rifiuta
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogTitle>
-                                  Sei sicuro di voler rifiutare questa
-                                  richiesta?
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  La richiesta verrà
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Annulla</AlertDialogCancel>
-                                <AlertDialogAction
-                                  variant="destructive"
-                                  onClick={() =>
-                                    valutazioneRichiesta(
-                                      r.richiesta_id,
-                                      "rifiuta",
-                                    )
-                                  }
-                                >
-                                  Conferma
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                        )}
+
+                        <AlertDialog>
+                          <AlertDialogTrigger
+                            render={<Button variant="destructive" size="xs" />}
+                          >
+                            Rifiuta
+                          </AlertDialogTrigger>
+                          <AlertDialogContent>
+                            <AlertDialogHeader>
+                              <AlertDialogTitle>
+                                Sei sicuro di voler rifiutare questa richiesta?
+                              </AlertDialogTitle>
+                              <AlertDialogDescription>
+                                La richiesta verrà rifiutata e il dipendente non
+                                potrà più modificarla.
+                              </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                              <AlertDialogCancel>Annulla</AlertDialogCancel>
+                              <AlertDialogAction
+                                variant="destructive"
+                                onClick={() =>
+                                  valutazioneRichiesta(
+                                    r.richiesta_id,
+                                    "rifiuta",
+                                  )
+                                }
+                              >
+                                Conferma
+                              </AlertDialogAction>
+                            </AlertDialogFooter>
+                          </AlertDialogContent>
+                        </AlertDialog>
                       </div>
                     </TableCell>
                   </TableRow>
