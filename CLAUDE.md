@@ -11,11 +11,15 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
   - Database `permessi`, utente `utente_app`. I dati stanno nel volume Docker `pgdata`, non sul disco.
   - `db/schema.sql` (montato come `01_schema.sql`) e `db/seed.sql` (`02_seed.sql`) vengono eseguiti solo quando il volume è vuoto.
   - Per ripartire da zero: `docker compose down -v && docker compose up -d`.
+- `compose.prod.yaml` (root): produzione, già online. Servizi `db` (`postgres:17-alpine`, nessuna porta esposta, monta `schema.sql` e `seed.sql`), `api` (`api/Dockerfile`, `node:22-alpine`, `node server.js`, `env_file: ./api/.env`), `web` (`frontend/Dockerfile`: build con pnpm, poi `nginx:alpine` con `frontend/nginx.conf`, porta `8080:80`) e `cloudflared` (Cloudflare Tunnel con `TUNNEL_TOKEN`).
+  - `nginx.conf`: `location /api/` → `proxy_pass http://api:3000`; `location /` → `try_files $uri $uri/ /index.html` per le rotte di React Router.
+  - Sul server ci sono due file non versionati: `.env` in root (`DB_USER`, `DB_PASSWORD`, `DB_NAME`, `TUNNEL_TOKEN`) e `api/.env` con `DATABASE_URL` verso l'host `db`. Il server non è accessibile da qui: i comandi li esegue l'utente.
+  - Nel database di produzione le password di tutti gli utenti del seed (e di un utente di prova dell'utente) sono state cambiate il 2026-12-01 con `UPDATE` in psql: lì `Password123!` non vale più. Le password nuove non stanno nel repository. La procedura è nella sezione "Deploy in produzione" del `README.md`.
 - `api/`: backend Express 5 in ESM, Node 24, con `pg`, `bcryptjs` (costo 12) e `jsonwebtoken`. Si avvia con `cd api && npm run dev` (`node --watch --env-file=.env`), porta 3000.
-  - In `api/.env` ci sono `DATABASE_URL` (…/permessi), `PORT`, `ESEMPI_VULNERABILI`, `JWT_SECRET` (minimo 32 caratteri, altrimenti il server non parte) e `JWT_EXPIRES_IN=1h`. `api/.env.example` è allineato.
+  - In `api/.env` ci sono `DATABASE_URL` (…/permessi), `PORT`, `JWT_SECRET` (minimo 32 caratteri, altrimenti il server non parte) e `JWT_EXPIRES_IN=1h`. `api/.env.example` è allineato.
 - `api/mock/mock.http`: richieste per l'estensione REST Client di VS Code (`humao.rest-client`).
-  - Variabili (`@baseUrl`, `@email`, `@password`, `@token`) tutte in testa: niente righe tra il corpo di una richiesta e il `###` successivo, perché REST Client le spedirebbe nel corpo.
-  - Contiene health, register (email con `{{$timestamp}}`), login (`# @name login`, poi `@token = {{login.response.body.token}}`), `/utenti/me` con e senza token, hash e verifica bcrypt (`# @name hashEsempio`).
+  - Variabili (`@baseUrl`, `@email`, `@password`, `@token`) tutte in testa: niente righe tra il corpo di una richiesta e il `###` successivo, perché REST Client le spedirebbe nel corpo. `@email` e `@password` al momento non sono usate da nessuna richiesta.
+  - Contiene health, register (email con `{{$timestamp}}`), login (`# @name login`, con `mario.rossi`, poi `@token = {{login.response.body.token}}`), `/utenti/me` con e senza token, categorie, richieste (elenco, dettaglio, da approvare, crea, modifica, elimina) e statistiche (tutte, per mese, per dipendente).
 - `frontend/`: React 19 (JS) con Vite 8, Tailwind CSS v4, shadcn/ui (button, input, label, card, table, badge, select, alert-dialog) e `react-router` 8.5 in modalità dichiarativa. Si usa **pnpm**. Si avvia con `cd frontend && pnpm dev`, porta 5173.
   - Alias `@` → `src` (`vite.config.js` e `jsconfig.json`). Proxy `/api` → `http://localhost:3000`, quindi le `fetch` usano percorsi relativi (`/api/...`).
   - `main.jsx` avvolge `<App />` in `BrowserRouter`. `App.jsx` contiene `Routes`: `/` → `Navigate` a `/login`, `/login`, `/registrazione` e una rotta genitore senza `path` con `element={<RottaProtetta><Layout /></RottaProtetta>}`, che contiene `/home` → `pages/Home.jsx` e `/richieste/nuova` → `pages/NuovaRichiesta.jsx`.
@@ -43,7 +47,7 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 - `categorie_permesso`: `categoria_id`, `descrizione` (unica).
 - `richieste_permesso`: `richiesta_id`, `data_richiesta`, `data_inizio`, `data_fine`, `categoria_id`, `motivazione`, `stato` (`In attesa` | `Approvato` | `Rifiutato`), `utente_id`, `data_valutazione`, `utente_valutazione_id`.
   - Vincoli CHECK: `data_fine >= data_inizio`; "In attesa" ⇔ nessuna valutazione; Approvato/Rifiutato ⇒ `data_valutazione` presente.
-- Seed: 8 utenti, tutti con password `Password123!`.
+- Seed: 8 utenti, tutti con password `Password123!` (solo in locale: in produzione sono state cambiate).
   - Responsabili: `laura.bianchi@azienda.example`, `marco.ferri@azienda.example`.
   - Dipendenti: `mario.rossi`, `giulia.verdi`, `luca.esposito`, `sara.colombo`, `paolo.ricci`, `elena.marino` (quest'ultima senza richieste), tutti `@azienda.example`.
   - 5 categorie; 19 richieste da settembre a dicembre 2026 (11 approvate, 5 in attesa, 3 rifiutate), tra cui una dal 29/10 al 03/11, a cavallo di due mesi.
@@ -51,6 +55,7 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 ## API già presenti (`api/server.js`)
 
 - In testa, `pg.types.setTypeParser(pg.types.builtins.DATE, (valore) => valore)`: le colonne `DATE` (`data_inizio`, `data_fine`, `data_valutazione`) arrivano come stringhe `"AAAA-MM-GG"`. I `TIMESTAMPTZ` (`data_richiesta`, `data_creazione`) restano `Date` e vengono serializzati in UTC (`"2026-11-02T16:45:00.000Z"`): nel frontend vanno formattati, ad esempio con `toLocaleDateString("it-IT")`.
+- `GET /api/salute`: `SELECT 1` sul database, risponde `{ database: "raggiungibileee" }` oppure `"anomalo"`.
 - Middleware `logChiamate`, registrato prima di `express.json()`: una riga per chiamata con data, metodo, percorso, stato, durata e utente. Non registra mai query string, corpo o header.
 - Middleware `autentica`: legge `Authorization: Bearer`, verifica il token (solo HS256) e imposta `req.utente = { id, ruolo }`. Altrimenti 401 ("Token mancante" / "Token scaduto" / "Token non valido") con `WWW-Authenticate`.
 - `richiediRuolo(...ruoli)` e `soloResponsabili`: da usare dopo `autentica`; 403 se il ruolo non è ammesso, 401 se manca `req.utente`.
@@ -75,11 +80,7 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
   - Filtri facoltativi in query string: `utente_id` e `mese` (`AAAA-MM`). Le query restano parametrizzate: la stringa SQL viene costruita con `$1`, `$2`… in base a quanti filtri ci sono.
   - Risponde `[{ richiedente, giorni, mese }]`, dove `richiedente` è "nome cognome" e `giorni` arriva come stringa (`SUM` restituisce un `bigint`).
   - Scelte fatte: si contano i **giorni di calendario** (`data_fine - data_inizio + 1`). Una richiesta a cavallo di due mesi viene contata tutta nel **mese di `data_inizio`**.
-- `GET /api/esempi/hash?testo=` restituisce md5, sha256 e bcrypt. `POST /api/esempi/hash/verifica` riceve `{ testo, hash }` e risponde `{ valido }`.
-- Resti del vecchio playground ancora presenti:
-  - `/api/esempi/ricerca-sicura` e `/ricerca-vulnerabile` usano le colonne `id` e `attivo`, che non esistono più, quindi sono rotte rotte;
-  - ESERCIZI 1, 2 e 5 sono stub che rispondono 501;
-  - `/api/utenti/conteggio` è dichiarata dopo `/api/utenti/:id`.
+- Il 2026-12-01 l'utente ha tolto i resti del vecchio playground: tutte le rotte `/api/esempi/...` (hash, verifica, ricerca sicura e vulnerabile), gli ESERCIZI 1, 2 e 5 (`GET /api/utenti`, `/api/utenti/:id`, `/api/utenti/conteggio`), `hashMd5`, `hashSha256`, l'import di `crypto` e `ESEMPI_VULNERABILI`. Restano i commenti "ESERCIZIO 3" ed "ESERCIZIO 4" sopra register e login. Il messaggio di avvio è "API dei permessi in ascolto sulla porta …".
 
 ## Regole di lavoro
 
@@ -93,19 +94,23 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 - App didattica per la simulazione dell'esame di Stato: usa solo ciò che è stato fatto a lezione. Niente `CREATE INDEX` nello schema (scelta dell'utente); va bene che l'app non sia perfetta.
 - Non fare commit se l'utente non lo chiede.
 - **Frontend: il codice lo scrive l'utente.** Spiega i passi, al massimo con frammenti brevi, e rileggi il codice quando te lo chiede. Non creare né modificare file in `frontend/`.
+- Quando l'utente scrive "aiutami a sistemare/fare X", anche per backend o configurazione, vuole fare lui le modifiche: guidalo e non toccare i file. Modificali solo se lo chiede esplicitamente ("aggiorna tu", "fallo tu").
+- L'app è pubblica: prima di proporre modifiche pensa anche a chi la usa da Internet (rotte non autenticate, dati di test, costo di bcrypt).
 
 ## Problemi aperti (segnalati, non ancora corretti)
 
 - `/api/salute` restituisce `"raggiungibileee"`: chiedi all'utente se è un refuso.
 - Il gestore degli errori fa `console.error(err)`: un errore di PostgreSQL può contenere l'email nel campo `detail`.
-- `/api/esempi/hash` con `?testo=a&testo=b` va in 500.
 - bcrypt usa solo i primi 72 byte della password e non c'è un limite massimo di lunghezza.
-- Il commento in testa a `server.js` descrive ancora la vecchia tabella `utenti` del playground (colonne `id` e `attivo`).
+- Login e registrazione non hanno un limite di tentativi: con l'app pubblica si possono provare password all'infinito.
+- `compose.prod.yaml` pubblica `web` sulla porta `8080:80` di tutte le interfacce: l'app è raggiungibile anche dalla rete locale senza passare dal tunnel. A `cloudflared` non serve, perché usa la rete di Docker.
+- Versioni di Node diverse: Node 24 in sviluppo, `node:22-alpine` nei Dockerfile, "Node 20 o superiore" nei requisiti del `README.md`.
+- Nel `README.md` l'albero di "Struttura del progetto" elenca in `pages/` solo `Login.jsx` e `Registrazione.jsx`.
+- Il commento di `logChiamate` cita ancora `?testo=...` come esempio, ma quella rotta non esiste più.
 - `:id` non viene validato in `PUT`, `DELETE`, `approva` e `rifiuta`: con `/api/richieste/abc` PostgreSQL dà `22P02` e l'API risponde 500. Lo stesso succede in `/api/statistiche?utente_id=abc`.
 - `/api/statistiche` raggruppa per `nome, cognome`: due dipendenti omonimi verrebbero sommati insieme. Inoltre non restituisce l'`utente_id` e non ha un `ORDER BY`.
 - Le risposte di successo usano la chiave `Successo` con la maiuscola, mentre gli errori usano `errore`. Nel codice ci sono anche variabili assegnate e mai usate (`risposta`, `risultato`).
 - `api/mock/mock.http` non ha ancora le richieste per `approva` e `rifiuta`.
-- In `server.js` ci sono due import inutilizzati: `error` da `node:console` e `type` da `node:os`.
 
 ## Prossimi passi (dalla traccia)
 
@@ -114,4 +119,5 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 3. ~~`da-approvare`, `approva`, `rifiuta`~~ (fatto).
 4. ~~Endpoint delle statistiche~~ (fatto: giorni di calendario, richieste a cavallo di due mesi contate nel mese di inizio).
 5. Frontend CSR: login, registrazione, `RottaProtetta`, `Layout`, `Home` divisa per ruolo e form di `NuovaRichiesta.jsx` fatti. Eliminazione in `DashboardDipendente` e `DashboardResponsabile` (approva/rifiuta) fatte. Prossimo: la modifica delle richieste "In attesa" nel `DashboardDipendente`, poi la pagina delle statistiche (solo responsabili).
-6. Poi: eventuale Swagger e deployment. Con React Router, il server di produzione deve rispondere con `index.html` anche per percorsi come `/registrazione`.
+6. ~~Deployment~~ (fatto: `compose.prod.yaml` con nginx e Cloudflare Tunnel, documentato nel `README.md`). Dopo ogni modifica, sul server servono `git pull` e `docker compose -f compose.prod.yaml up -d --build`.
+7. Eventuale Swagger.
