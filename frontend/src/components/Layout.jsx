@@ -36,16 +36,18 @@ function Layout() {
 
   return (
     <div>
-      <header className="flex justify-between items-center border-b px-6 py-3">
-        <h1 className="text-lg font-semibold">App permessi</h1>
-        <nav className="flex gap-4">
-          <Link className="text-sm hover:underline" to="/home">
-            Home
-          </Link>
-        </nav>
+      <header className="flex justify-between items-center border-b px-4 sm:px-6 py-3 gap-2">
+        <div className="flex items-center gap-3">
+          <h1 className="text-lg font-semibold">App permessi</h1>
+          <nav className="flex gap-4">
+            <Link className="text-sm hover:underline" to="/home">
+              Home
+            </Link>
+          </nav>
+        </div>
         <div className="flex items-center gap-3">
           {utente && (
-            <span className="text-sm text-muted-foreground">
+            <span className="text-sm text-muted-foreground hidden sm:inline">
               {utente.nome} {utente.cognome}
             </span>
           )}
@@ -60,7 +62,7 @@ function Layout() {
           </Button>
         </div>
       </header>
-      <main className="mx-auto max-w-5xl p-6">
+      <main className="mx-auto max-w-5xl p-4 sm:p-6">
         {errore && <p className="text-sm text-destructive">{errore}</p>}
         {utente ? <Outlet context={utente} /> : <p>Caricamento...</p>}
       </main>

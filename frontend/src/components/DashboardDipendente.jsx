@@ -115,7 +115,7 @@ function DashboardDipendente() {
                     <TableCell>{r.categoria}</TableCell>
                     <TableCell>{r.motivazione}</TableCell>
                     <TableCell>
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-6">
                         <Badge className={coloriStato[r.stato]}>
                           {r.stato}
                         </Badge>
