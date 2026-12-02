@@ -1,3 +1,13 @@
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogMedia,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -79,37 +89,13 @@ function NuovaRichiesta() {
     label: cat.descrizione,
   }));
 
-  if (successo) {
-    function ricomincia() {
-      setDataInizio("");
-      setDataFine("");
-      setMotivazione("");
-      setCategoria(null);
-      setErrore("");
-      setSuccesso(false);
-    }
-
-    return (
-      <div className="flex justify-center items-center  p-4">
-        <Card className="w-full max-w-sm">
-          <CardHeader className="flex items-center gap-2">
-            <CardTitle>Successo</CardTitle>
-            <CircleCheckBig className="dark:text-green-400 text-green-600" />
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            Creazione nuova richiesta avvenuta con successo!
-            <div className="flex items-center gap-4">
-              <Button className="w-fit" onClick={() => navigate("/home")}>
-                Torna alla home
-              </Button>
-              <Button className="w-fit" onClick={ricomincia} variant="outline">
-                Nuova richiesta
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
+  function ricomincia() {
+    setDataInizio("");
+    setDataFine("");
+    setMotivazione("");
+    setCategoria(null);
+    setErrore("");
+    setSuccesso(false);
   }
 
   return (
@@ -183,6 +169,27 @@ function NuovaRichiesta() {
           </form>
         </CardContent>
       </Card>
+      <AlertDialog
+        open={successo}
+        onOpenChange={(aperto) => {
+          if (!aperto) ricomincia();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogMedia className="bg-green-100 text-green-600 dark:bg-green-900/30 dark:text-green-400">
+              <CircleCheckBig />
+            </AlertDialogMedia>
+            <AlertDialogTitle>Richiesta creata!</AlertDialogTitle>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogAction onClick={() => navigate("/home")}>
+              Torna alla home
+            </AlertDialogAction>
+            <AlertDialogCancel>Nuova richiesta</AlertDialogCancel>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

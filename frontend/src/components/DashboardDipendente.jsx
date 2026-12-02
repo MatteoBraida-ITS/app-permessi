@@ -120,41 +120,54 @@ function DashboardDipendente() {
                           {r.stato}
                         </Badge>
                         {r.stato === "In attesa" && (
-                          <AlertDialog>
-                            <AlertDialogTrigger
-                              render={
-                                <Button variant="destructive" size="xs" />
+                          <div className="flex gap-2">
+                            <Button
+                              variant="outline"
+                              size="xs"
+                              onClick={() =>
+                                navigate(
+                                  `/richieste/${r.richiesta_id}/modifica`,
+                                )
                               }
                             >
-                              Elimina
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                              <AlertDialogHeader>
-                                <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
-                                  <Trash2Icon />
-                                </AlertDialogMedia>
-                                <AlertDialogTitle>
-                                  Sei sicuro di voler eliminare questa
-                                  richiesta?
-                                </AlertDialogTitle>
-                                <AlertDialogDescription>
-                                  Questa azione eliminerà permanentemente la
-                                  richiesta dal server.
-                                </AlertDialogDescription>
-                              </AlertDialogHeader>
-                              <AlertDialogFooter>
-                                <AlertDialogCancel>Annulla</AlertDialogCancel>
-                                <AlertDialogAction
-                                  variant="destructive"
-                                  onClick={() =>
-                                    eliminaRichiesta(r.richiesta_id)
-                                  }
-                                >
-                                  Conferma
-                                </AlertDialogAction>
-                              </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
+                              Modifica
+                            </Button>
+                            <AlertDialog>
+                              <AlertDialogTrigger
+                                render={
+                                  <Button variant="destructive" size="xs" />
+                                }
+                              >
+                                Elimina
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogMedia className="bg-destructive/10 text-destructive dark:bg-destructive/20 dark:text-destructive">
+                                    <Trash2Icon />
+                                  </AlertDialogMedia>
+                                  <AlertDialogTitle>
+                                    Sei sicuro di voler eliminare questa
+                                    richiesta?
+                                  </AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Questa azione eliminerà permanentemente la
+                                    richiesta dal server.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Annulla</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    variant="destructive"
+                                    onClick={() =>
+                                      eliminaRichiesta(r.richiesta_id)
+                                    }
+                                  >
+                                    Conferma
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </div>
                         )}
                       </div>
                     </TableCell>

@@ -405,6 +405,7 @@ app.get("/api/richieste/:id", autentica, async (req, res) => {
     rp.data_richiesta, 
     rp.data_inizio, rp.data_fine, 
     rp.motivazione, rp.stato, 
+    rp.categoria_id,
     rp.utente_valutazione_id, 
     cp.descrizione as categoria 
   FROM richieste_permesso rp
