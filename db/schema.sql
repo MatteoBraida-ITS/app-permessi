@@ -47,7 +47,7 @@ CREATE TABLE richieste_permesso (
     data_inizio           DATE        NOT NULL,
     data_fine             DATE        NOT NULL,
     categoria_id          INTEGER     NOT NULL REFERENCES categorie_permesso (categoria_id),
-    motivazione           TEXT        NOT NULL CHECK (btrim(motivazione) <> ''),
+    motivazione           VARCHAR(500)       NOT NULL CHECK (btrim(motivazione) <> ''),
     stato                 VARCHAR(20) NOT NULL DEFAULT 'In attesa'
                           CHECK (stato IN ('In attesa', 'Approvato', 'Rifiutato')),
     utente_id             INTEGER     NOT NULL REFERENCES utenti (utente_id) ON DELETE CASCADE,

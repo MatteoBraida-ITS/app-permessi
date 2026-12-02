@@ -172,6 +172,7 @@ function NuovaRichiesta() {
                 value={motivazione}
                 onChange={(e) => setMotivazione(e.target.value)}
                 id="motivazione"
+                maxLength={500}
                 required
               ></Input>
             </div>

@@ -491,6 +491,12 @@ app.post("/api/richieste", autentica, async (req, res) => {
       .json({ errore: "La motivazione non può essere vuota" });
   }
 
+  if (motivazionePulita.length > 500) {
+    return res
+      .status(400)
+      .json({ errore: "La motivazione può avere al massimo 500 caratteri" });
+  }
+
   if (!Number.isInteger(categoria_id) || categoria_id <= 0) {
     return res.status(400).json({
       errore: "La categoria è errata",
@@ -573,14 +579,6 @@ app.put("/api/richieste/:id", autentica, async (req, res) => {
       .json({ errore: "Richiesta già approvata o rifiutata" });
   }
 
-  params = [
-    req.body.data_inizio,
-    req.body.data_fine,
-    req.body.motivazione,
-    req.body.categoria_id,
-    req.params.id,
-  ];
-
   if (typeof motivazione !== "string") {
     return res.status(400).json({
       errore: "La motivazione è obbligatoria",
@@ -593,6 +591,12 @@ app.put("/api/richieste/:id", autentica, async (req, res) => {
     return res
       .status(400)
       .json({ errore: "La motivazione non può essere vuota" });
+  }
+
+  if (motivazionePulita.length > 500) {
+    return res
+      .status(400)
+      .json({ errore: "La motivazione può avere al massimo 500 caratteri" });
   }
 
   if (!Number.isInteger(categoria_id) || categoria_id <= 0) {
@@ -618,6 +622,14 @@ app.put("/api/richieste/:id", autentica, async (req, res) => {
       errore: "Le date non sono corrette",
     });
   }
+
+  params = [
+    data_inizio,
+    data_fine,
+    motivazionePulita,
+    categoria_id,
+    req.params.id,
+  ];
 
   query = `
   UPDATE richieste_permesso 
