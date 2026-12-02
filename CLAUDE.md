@@ -15,7 +15,10 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
   - `nginx.conf`: `location /api/` → `proxy_pass http://api:3000`; `location /` → `try_files $uri $uri/ /index.html` per le rotte di React Router.
   - Sul server ci sono due file non versionati: `.env` in root (`DB_USER`, `DB_PASSWORD`, `DB_NAME`, `TUNNEL_TOKEN`) e `api/.env` con `DATABASE_URL` verso l'host `db`. Il server non è accessibile da qui: i comandi li esegue l'utente.
   - Nel database di produzione le password di tutti gli utenti del seed (e di un utente di prova dell'utente) sono state cambiate il 2026-12-01 con `UPDATE` in psql: lì `Password123!` non vale più. Le password nuove non stanno nel repository. La procedura è nella sezione "Deploy in produzione" del `README.md`.
-- `api/`: backend Express 5 in ESM, Node 24, con `pg`, `bcryptjs` (costo 12), `jsonwebtoken` ed `express-rate-limit` (8.x). Le dipendenze si installano con **pnpm** (`pnpm-lock.yaml`, il Dockerfile usa `--frozen-lockfile`). Si avvia con `cd api && npm run dev` (`node --watch --env-file=.env`), porta 3000.
+  - psql in produzione: `docker compose -f compose.prod.yaml exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB"'`. Il 2026-12-02 l'utente `responsabile.test@azienda.example` (id 11) è stato promosso a `Responsabile` con `UPDATE` (dall'app non ci si può registrare come responsabile).
+  - Il 2026-12-02 l'utente ha fatto un backup con `pg_dump` (dal container `db`, redirezione su file): sta nella home del server come `~/backup-permessi-2026-12-02.sql`, con una copia sul Mac. Contiene gli hash delle password: mai nel repository.
+  - Le modifiche allo schema non arrivano in produzione col deploy (lo schema gira solo a volume vuoto): vanno applicate a mano con `ALTER TABLE` in psql.
+- `api/`: backend Express 5 in ESM, Node 26 sul Mac dell'utente (vedi problemi aperti), con `pg`, `bcryptjs` (costo 12), `jsonwebtoken` ed `express-rate-limit` (8.x). Le dipendenze si installano con **pnpm** (`pnpm-lock.yaml`, il Dockerfile usa `--frozen-lockfile`). Si avvia con `cd api && npm run dev` (`node --watch --env-file=.env`), porta 3000.
   - In `api/.env` ci sono `DATABASE_URL` (…/permessi), `PORT`, `JWT_SECRET` (minimo 32 caratteri, altrimenti il server non parte) e `JWT_EXPIRES_IN=1h`. `api/.env.example` è allineato.
 - `api/mock/mock.http`: richieste per l'estensione REST Client di VS Code (`humao.rest-client`).
   - Variabili (`@baseUrl`, `@email`, `@password`, `@token`) tutte in testa: niente righe tra il corpo di una richiesta e il `###` successivo, perché REST Client le spedirebbe nel corpo. `@email` e `@password` al momento non sono usate da nessuna richiesta.
@@ -33,7 +36,7 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
   - Mobile: le tabelle delle due dashboard scorrono in orizzontale (scelta dell'utente: non si nascondono colonne). Nella dashboard del dipendente badge di stato ed Elimina sono in un `div` con `gap-6`.
   - `index.html`: `<title>App-Permessi</title>` (nome della scheda e dell'icona sulla schermata Home del telefono).
   - Tema: in `src/index.css` il primario non è più il grigio del tema `neutral` ma il blu di Tailwind (`--primary: oklch(0.546 0.245 262.881)` in `:root`, `oklch(0.623 0.214 259.815)` in `.dark`, testo chiaro in entrambi; anche `--ring` è blu). Il file è stato riformattato da Prettier (rientro di 2 spazi), quindi tutti i pulsanti senza `variant` sono blu. Verde e rosso restano per Approva ed Elimina/Rifiuta.
-  - `pages/NuovaRichiesta.jsx`: in un `useEffect` carica `GET /api/categorie` nello stato `categorie`. Form in una `Card` con due `Input type="date"` (`required`, la data di fine ha `min={dataInizio}`), la `Select` di shadcn (Base UI) e la motivazione.
+  - `pages/NuovaRichiesta.jsx`: in un `useEffect` carica `GET /api/categorie` nello stato `categorie`. Form in una `Card` con due `Input type="date"` (`required`, la data di fine ha `min={dataInizio}`), la `Select` di shadcn (Base UI) e la motivazione (`Input` con `required` e `maxLength={500}`).
     - La `Select` è controllata: `value={categoria}` (parte da `null`, così compare il `placeholder` di `SelectValue`), `onValueChange={setCategoria}`, `required` e `items={categorieFormattate}` (array `{ value, label }` ricavato da `categorie`, serve a mostrare la descrizione invece dell'id). Un `SelectItem` per categoria con `key` e `value` = `categoria_id`.
     - `POST /api/richieste` con `fetchConToken` e corpo `{ data_inizio, data_fine, categoria_id: Number(categoria), motivazione }`. Con il successo imposta `successo` e, con un `return` anticipato, mostra una card con l'icona `CircleCheckBig` di lucide e due pulsanti: "Torna alla home" (`navigate("/home")`) e "Nuova richiesta" (`ricomincia`, che azzera i campi e `successo`, non `categorie`).
   - Componenti shadcn installati: button, input, label, card, table, badge, select, alert-dialog. Il pacchetto `cn` usato dai componenti in `components/ui/` è quello ufficiale di shadcn.
@@ -48,7 +51,7 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 
 - `utenti`: `utente_id`, `nome`, `cognome`, `email` (`UNIQUE`, distingue maiuscole e minuscole), `password_hash`, `ruolo` (`Dipendente` | `Responsabile`, default `Dipendente`), `data_creazione`.
 - `categorie_permesso`: `categoria_id`, `descrizione` (unica).
-- `richieste_permesso`: `richiesta_id`, `data_richiesta`, `data_inizio`, `data_fine`, `categoria_id`, `motivazione`, `stato` (`In attesa` | `Approvato` | `Rifiutato`), `utente_id`, `data_valutazione`, `utente_valutazione_id`.
+- `richieste_permesso`: `richiesta_id`, `data_richiesta`, `data_inizio`, `data_fine`, `categoria_id`, `motivazione` (`VARCHAR(500)`, non vuota dopo `btrim`), `stato` (`In attesa` | `Approvato` | `Rifiutato`), `utente_id`, `data_valutazione`, `utente_valutazione_id`.
   - Vincoli CHECK: `data_fine >= data_inizio`; "In attesa" ⇔ nessuna valutazione; Approvato/Rifiutato ⇒ `data_valutazione` presente.
 - Seed: 8 utenti, tutti con password `Password123!` (solo in locale: in produzione sono state cambiate).
   - Responsabili: `laura.bianchi@azienda.example`, `marco.ferri@azienda.example`.
@@ -69,11 +72,12 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 - `GET /api/categorie` (autenticata): array `[{ categoria_id, descrizione }]` ordinato per `descrizione`.
 - `GET /api/richieste` (dipendente: solo le proprie), `GET /api/richieste/:id`, `GET /api/richieste/da-approvare` (`autentica` + `soloResponsabili`).
 - `POST /api/richieste` (autenticata), scritta dall'utente passo per passo: `{ data_inizio, data_fine, categoria_id, motivazione }`.
-  - Valida motivazione (stringa, `trim()` non vuoto), `categoria_id` (intero > 0), date (stringhe `AAAA-MM-GG`, `data_fine >= data_inizio`).
+  - Valida motivazione (stringa, `trim()` non vuoto, massimo 500 caratteri dopo il `trim()`; si salva `motivazionePulita`), `categoria_id` (intero > 0), date (stringhe `AAAA-MM-GG`, `data_fine >= data_inizio`).
   - Nel `catch`: `23503` (categoria inesistente) e `22008` (data inesistente) → 400, il resto `throw err`.
   - `utente_id` preso dal token. Risponde 201 `{ richiesta_id, data_inizio, data_fine, motivazione, stato }`.
 - `PUT /api/richieste/:id` (autenticata): stesso corpo e stesse validazioni del POST.
   - Prima legge la richiesta: 404 se non esiste, 403 se non è dell'utente collegato (vale anche per i responsabili), 400 se non è "In attesa".
+  - `params` dell'`UPDATE` viene costruito solo dopo tutte le validazioni, con le variabili destrutturate e `motivazionePulita` (corretto il 2026-12-02: prima usava `req.body.motivazione` senza `trim()`). Provato: `"   ferie   "` → salvato `"ferie"`, 501 caratteri → 400, 490 + 100 spazi → 200.
   - Risponde 200 con la riga aggiornata `{ richiesta_id, data_inizio, data_fine, motivazione, stato }`. `23503` e `22008` → 400.
 - `DELETE /api/richieste/:id` (autenticata): 404 se non esiste.
   - Dipendente: solo le proprie (altrimenti 403) e solo "In attesa" (altrimenti 400).
@@ -107,7 +111,12 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 - Il gestore degli errori fa `console.error(err)`: un errore di PostgreSQL può contenere l'email nel campo `detail`.
 - bcrypt usa solo i primi 72 byte della password e non c'è un limite massimo di lunghezza.
 - I limitatori di tentativi non hanno commenti e ripetono due volte lo stesso `keyGenerator`.
-- Versioni di Node diverse: Node 24 in sviluppo, `node:22-alpine` nei Dockerfile, "Node 20 o superiore" nei requisiti del `README.md`.
+- Versioni di Node diverse: Node 26.9 sul Mac dell'utente, `node:22-alpine` nei Dockerfile, "Node 20 o superiore" nei requisiti del `README.md`.
+- Manca `pool.on("error", ...)`: se PostgreSQL chiude una connessione inattiva (es. riavvio del container `db`), l'evento non gestito fa terminare Node. In produzione `restart: unless-stopped` lo riavvia, ma l'API resta giù qualche secondo.
+- `POST /api/richieste` non ha un limitatore: un utente collegato può creare richieste a raffica (riempire il database). Proposto un `rateLimit` come per login e registrazione, non ancora fatto.
+- `db/schema.sql`: dopo `VARCHAR(500)` nella colonna `motivazione` ci sono spazi in più che rompono l'allineamento.
+- `api/mock/mock.http` non ha una richiesta con motivazione oltre i 500 caratteri (l'utente ha scelto di rimandarla).
+- Produzione: dopo il deploy del limite sulla motivazione va eseguito a mano `ALTER TABLE richieste_permesso ALTER COLUMN motivazione TYPE VARCHAR(500);` (prima controllare `SELECT max(char_length(motivazione)) FROM richieste_permesso;`). In locale è già fatto.
 - Nel `README.md` l'albero di "Struttura del progetto" elenca in `pages/` solo `Login.jsx` e `Registrazione.jsx`.
 - Il commento di `logChiamate` cita ancora `?testo=...` come esempio, ma quella rotta non esiste più.
 - `:id` non viene validato in `PUT`, `DELETE`, `approva` e `rifiuta`: con `/api/richieste/abc` PostgreSQL dà `22P02` e l'API risponde 500. Lo stesso succede in `/api/statistiche?utente_id=abc`.
@@ -116,6 +125,7 @@ La traccia completa è in `traccia-esame.md`. Prima di modificare qualcosa leggi
 - `api/mock/mock.http` non ha ancora le richieste per `approva` e `rifiuta`.
 - `GET /api/richieste/da-approvare` non ha `ORDER BY`: l'ordine delle richieste nella dashboard del responsabile non è garantito.
 - Nelle due dashboard, prima che arrivino i dati compare per un attimo il messaggio di elenco vuoto (manca uno stato di caricamento).
+
 ## Prossimi passi (dalla traccia)
 
 1. ~~`GET /api/categorie`~~ (fatto).
