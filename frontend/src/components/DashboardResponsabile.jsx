@@ -22,9 +22,11 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
+import RiepilogoRichieste from "./RiepilogoRichieste";
 
 function DashboardResponsabile() {
   const [richieste, setRichieste] = useState([]);
+  const [tutteRichieste, setTutteRichieste] = useState([]);
   const [errore, setErrore] = useState("");
   const navigate = useNavigate();
 
@@ -45,6 +47,23 @@ function DashboardResponsabile() {
       }
     }
     caricaRichieste();
+
+    async function caricaTutteRichieste() {
+      try {
+        const response = await fetchConToken("/api/richieste");
+
+        const dati = await response.json();
+
+        if (response.ok) {
+          setTutteRichieste(dati);
+        } else {
+          setErrore(dati.errore);
+        }
+      } catch {
+        setErrore("Server non raggiungibile");
+      }
+    }
+    caricaTutteRichieste();
   }, []);
 
   if (errore) {
@@ -61,6 +80,12 @@ function DashboardResponsabile() {
 
       if (response.ok) {
         setRichieste(richieste.filter((r) => r.richiesta_id !== id));
+        const nuovoStato = azione === "approva" ? "Approvato" : "Rifiutato";
+        setTutteRichieste(
+          tutteRichieste.map((r) =>
+            r.richiesta_id === id ? { ...r, stato: nuovoStato } : r,
+          ),
+        );
       } else {
         setErrore(dati.errore);
       }
@@ -77,6 +102,7 @@ function DashboardResponsabile() {
           Nuova richiesta
         </Button>
       </div>
+      <RiepilogoRichieste richieste={tutteRichieste} />
       {richieste.length === 0 ? (
         <Card>
           <CardContent>

@@ -25,6 +25,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Trash2Icon } from "lucide-react";
+import RiepilogoRichieste from "./RiepilogoRichieste";
 
 const coloriStato = {
   "In attesa": "bg-amber-100 text-amber-800",
@@ -86,6 +87,7 @@ function DashboardDipendente() {
           Nuova richiesta
         </Button>
       </div>
+      <RiepilogoRichieste richieste={richieste} />
       {richieste.length === 0 ? (
         <Card>
           <CardContent>
