@@ -6,6 +6,7 @@ import Layout from "@/components/Layout";
 import Home from "@/pages/Home";
 import NuovaRichiesta from "@/pages/NuovaRichiesta";
 import ModificaRichiesta from "@/pages/ModificaRichiesta";
+import Statistiche from "@/pages/Statistiche";
 
 function App() {
   return (
@@ -21,6 +22,7 @@ function App() {
         }
       >
         <Route path="/home" element={<Home />}></Route>
+        <Route path="/statistiche" element={<Statistiche />}></Route>
         <Route path="/richieste/nuova" element={<NuovaRichiesta />}></Route>
         <Route
           path="/richieste/:id/modifica"

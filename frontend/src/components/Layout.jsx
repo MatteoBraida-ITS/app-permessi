@@ -44,6 +44,11 @@ function Layout() {
             <Link className="text-sm hover:underline" to="/home">
               Home
             </Link>
+            {utente?.ruolo === "Responsabile" && (
+              <Link className="text-sm hover:underline" to="/statistiche">
+                Statistiche
+              </Link>
+            )}
           </nav>
         </div>
         <div className="flex items-center gap-3">
