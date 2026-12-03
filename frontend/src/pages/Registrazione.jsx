@@ -55,7 +55,7 @@ function Registrazione() {
 
   if (successo) {
     return (
-      <div className="flex justify-center items-center min-h-screen p-4">
+      <div className="flex justify-center items-center min-h-dvh p-4">
         <Card className="w-full max-w-sm">
           <CardHeader>
             <CardTitle>Successo</CardTitle>
@@ -72,7 +72,7 @@ function Registrazione() {
   }
 
   return (
-    <div className="flex items-center min-h-screen justify-center p-4">
+    <div className="flex items-center min-h-dvh justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="flex justify-center">
           <CardTitle>Registrazione</CardTitle>

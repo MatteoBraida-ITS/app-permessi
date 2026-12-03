@@ -40,7 +40,7 @@ function Login() {
   }
 
   return (
-    <div className="flex items-center min-h-screen justify-center p-4">
+    <div className="flex items-center min-h-dvh justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="flex justify-center">
           <CardTitle>Accedi</CardTitle>
@@ -54,6 +54,7 @@ function Login() {
                 onChange={(e) => setEmail(e.target.value)}
                 id="email"
                 type="email"
+                required
               ></Input>
             </div>
             <div className="flex flex-col gap-2">
@@ -63,6 +64,7 @@ function Login() {
                 onChange={(e) => setPassword(e.target.value)}
                 id="password"
                 type="password"
+                required
               ></Input>
             </div>
             {errore && <p className="text-sm text-destructive">{errore}</p>}
