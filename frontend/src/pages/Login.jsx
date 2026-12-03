@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Link, useNavigate } from "react-router";
+import PulsanteTema from "@/components/PulsanteTema";
 
 function Login() {
   const [email, setEmail] = useState("");
@@ -41,6 +42,9 @@ function Login() {
 
   return (
     <div className="flex items-center min-h-dvh justify-center p-4">
+      <div className="fixed top-4 right-4">
+        <PulsanteTema />
+      </div>
       <Card className="w-full max-w-sm">
         <CardHeader className="flex justify-center">
           <CardTitle>Accedi</CardTitle>
