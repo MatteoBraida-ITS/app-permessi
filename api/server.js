@@ -441,6 +441,7 @@ app.get("/api/statistiche/", autentica, soloResponsabili, async (req, res) => {
   let query = `
   SELECT 
         r.nome || ' ' || r.cognome as richiedente,
+        r.utente_id,
   SUM(rp.data_fine - rp.data_inizio + 1) AS giorni, 
   TO_CHAR(data_inizio, 'YYYY-MM') AS mese
   FROM richieste_permesso rp 
@@ -459,7 +460,8 @@ app.get("/api/statistiche/", autentica, soloResponsabili, async (req, res) => {
     query += ` AND TO_CHAR(data_inizio, 'YYYY-MM') = $${params.length}`;
   }
 
-  query += ` GROUP BY r.nome, r.cognome, TO_CHAR(data_inizio, 'YYYY-MM')`;
+  query += ` GROUP BY r.nome, r.cognome, TO_CHAR(data_inizio, 'YYYY-MM'), r.utente_id
+             ORDER BY mese, richiedente`;
 
   const { rows } = await pool.query(query, params);
   res.status(200).json(rows);
