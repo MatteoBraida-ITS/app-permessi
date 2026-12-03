@@ -352,6 +352,6 @@ Ogni dipendente con richieste ne ha almeno una in attesa, quindi modificabile o 
 - [x] Frontend, dipendente: elenco delle proprie richieste, nuova richiesta (`/richieste/nuova`), eliminazione delle richieste in attesa con conferma
 - [x] Frontend, responsabile: elenco delle richieste da approvare con approva e rifiuta (rifiuto con conferma)
 - [ ] Frontend, dipendente: modifica delle richieste in attesa
-- [ ] Pagina delle statistiche per i responsabili nel frontend (requisito avanzato)
+- [x] Pagina delle statistiche per i responsabili nel frontend (requisito avanzato): `/statistiche`, tabella dei giorni approvati per dipendente e mese con filtri per mese e dipendente; link nell'header solo per i responsabili
 - [x] Limite di tentativi su login e registrazione con `express-rate-limit` (429 dopo 10 richieste in 15 minuti, per IP)
 - [x] Deployment: Docker Compose di produzione con nginx e Cloudflare Tunnel (vedi [Deploy in produzione](#deploy-in-produzione))
