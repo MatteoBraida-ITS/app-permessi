@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useState } from "react";
 import { Link, Outlet, useNavigate } from "react-router";
 import { Button } from "@/components/ui/button";
+import PulsanteTema from "./PulsanteTema";
 
 function Layout() {
   const [utente, setUtente] = useState(null);
@@ -51,6 +52,7 @@ function Layout() {
               {utente.nome} {utente.cognome}
             </span>
           )}
+          <PulsanteTema />
           <Button
             variant="outline"
             onClick={() => {
